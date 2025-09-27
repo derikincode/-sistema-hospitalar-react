@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Package, Edit3, Trash2, Search, Eye, RefreshCw, FileDown, FileUp, LogOut, Shield, Users, Filter, X, Database, HardDrive, Activity, Wifi, WifiOff, CheckCircle, AlertTriangle, Info, Settings } from 'lucide-react';
+import { Plus, Package, Edit3, Trash2, Search, Eye, RefreshCw, FileDown, FileUp, LogOut, Shield, Users, Filter, X, Database, HardDrive, Activity, Settings, TrendingUp, TrendingDown, CheckSquare, Square, ChevronDown, ChevronUp, MoreVertical, Star, Download, Grid, List } from 'lucide-react';
 import ProductForm from './ProductForm';
 import ProductView from './ProductView';
 import SupabaseStatusPanel from './SupabaseStatusPanel';
@@ -18,6 +18,9 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
   const [storageInfo, setStorageInfo] = useState(null);
   const [connectionLatency, setConnectionLatency] = useState(null);
   const [showDetailedStatus, setShowDetailedStatus] = useState(false);
+  const [selectedProducts, setSelectedProducts] = useState([]);
+  const [sortConfig, setSortConfig] = useState({ key: 'createdAt', direction: 'desc' });
+  const [viewMode, setViewMode] = useState('table'); // 'table' ou 'grid'
   
   const [filters, setFilters] = useState({
     marca: '',
@@ -50,13 +53,11 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
 
   const checkStorageInfo = useCallback(async () => {
     try {
-      // Simulação das informações de armazenamento (você pode adaptar conforme sua configuração do Supabase)
       const totalImages = products.reduce((sum, p) => sum + (p.fotos ? p.fotos.length : 0), 0);
-      const estimatedStoragePerImage = 500; // KB estimado por imagem
+      const estimatedStoragePerImage = 500;
       const totalEstimatedStorage = totalImages * estimatedStoragePerImage;
       
-      // Limite do plano gratuito do Supabase: 500MB
-      const freeLimit = 500 * 1024; // KB
+      const freeLimit = 500 * 1024;
       const usagePercentage = (totalEstimatedStorage / freeLimit) * 100;
 
       setStorageInfo({
@@ -138,6 +139,7 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
       try {
         await databaseService.deleteProduct(id);
         setProducts(prev => prev.filter(product => product.id !== id));
+        setSelectedProducts(prev => prev.filter(pid => pid !== id));
         
         if (currentPage === 'view') {
           setCurrentPage('list');
@@ -148,6 +150,23 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
       } catch (error) {
         console.error('Erro ao excluir produto:', error);
         showNotification('Erro ao excluir produto do banco de dados', 'error');
+      }
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedProducts.length === 0) return;
+    
+    if (window.confirm(`Tem certeza que deseja excluir ${selectedProducts.length} produto(s)?`)) {
+      try {
+        await Promise.all(selectedProducts.map(id => databaseService.deleteProduct(id)));
+        setProducts(prev => prev.filter(product => !selectedProducts.includes(product.id)));
+        setSelectedProducts([]);
+        loadStats();
+        showNotification(`${selectedProducts.length} produto(s) excluído(s) com sucesso!`, 'success');
+      } catch (error) {
+        console.error('Erro ao excluir produtos:', error);
+        showNotification('Erro ao excluir produtos', 'error');
       }
     }
   };
@@ -193,7 +212,6 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
     event.target.value = '';
   };
 
-  // NOVA FUNÇÃO: Atualizar dados SEM recarregar a página
   const refreshData = async () => {
     setIsLoading(true);
     try {
@@ -219,18 +237,6 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
-  const getConnectionStatus = () => {
-    if (dbConnectionStatus === 'connected') {
-      if (connectionLatency !== null) {
-        if (connectionLatency < 200) return { icon: CheckCircle, color: 'green', text: 'Excelente', detail: `${connectionLatency}ms` };
-        if (connectionLatency < 500) return { icon: CheckCircle, color: 'yellow', text: 'Boa', detail: `${connectionLatency}ms` };
-        return { icon: AlertTriangle, color: 'orange', text: 'Lenta', detail: `${connectionLatency}ms` };
-      }
-      return { icon: CheckCircle, color: 'green', text: 'Online', detail: '' };
-    }
-    return { icon: WifiOff, color: 'red', text: 'Offline', detail: '' };
-  };
-
   const getStorageStatus = () => {
     if (!storageInfo) return { color: 'gray', text: 'Calculando...' };
     
@@ -240,7 +246,33 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
     return { color: 'red', text: 'Limite próximo' };
   };
 
-  const filteredProducts = products.filter(product => {
+  const handleSort = (key) => {
+    setSortConfig(prev => ({
+      key,
+      direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
+    }));
+  };
+
+  const sortedProducts = React.useMemo(() => {
+    const sorted = [...products].sort((a, b) => {
+      if (sortConfig.key === 'createdAt' || sortConfig.key === 'updatedAt') {
+        return sortConfig.direction === 'asc'
+          ? new Date(a[sortConfig.key]) - new Date(b[sortConfig.key])
+          : new Date(b[sortConfig.key]) - new Date(a[sortConfig.key]);
+      }
+      
+      const aVal = String(a[sortConfig.key]).toLowerCase();
+      const bVal = String(b[sortConfig.key]).toLowerCase();
+      
+      if (sortConfig.direction === 'asc') {
+        return aVal > bVal ? 1 : -1;
+      }
+      return aVal < bVal ? 1 : -1;
+    });
+    return sorted;
+  }, [products, sortConfig]);
+
+  const filteredProducts = sortedProducts.filter(product => {
     const matchesSearch = product.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
       product.codigo.toLowerCase().includes(searchTerm.toLowerCase()) ||
       product.marca.toLowerCase().includes(searchTerm.toLowerCase());
@@ -261,6 +293,20 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
     });
   };
 
+  const toggleSelectAll = () => {
+    if (selectedProducts.length === filteredProducts.length) {
+      setSelectedProducts([]);
+    } else {
+      setSelectedProducts(filteredProducts.map(p => p.id));
+    }
+  };
+
+  const toggleSelectProduct = (id) => {
+    setSelectedProducts(prev => 
+      prev.includes(id) ? prev.filter(pid => pid !== id) : [...prev, id]
+    );
+  };
+
   const hasActiveFilters = searchTerm || filters.marca || filters.hasImages;
   const uniqueBrands = [...new Set(products.map(p => p.marca).filter(Boolean))].sort();
 
@@ -278,8 +324,11 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
     setCurrentPage('list');
   };
 
-  const connectionStatus = getConnectionStatus();
   const storageStatus = getStorageStatus();
+
+  // Calcula tendência de produtos (simulado)
+  const productTrend = products.length > 0 ? '+12%' : '0%';
+  const brandTrend = uniqueBrands.length > 0 ? '+5%' : '0%';
 
   if (currentPage === 'form') {
     return (
@@ -310,97 +359,100 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 px-4 py-2">
         <div className="w-full">
-          <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 rounded-xl shadow-xl p-4 md:p-5 mb-4">
-            <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-white bg-opacity-10 rounded-full"></div>
-            <div className="absolute bottom-0 left-0 -mb-6 -ml-6 w-32 h-32 bg-white bg-opacity-5 rounded-full"></div>
+          {/* Header com Degradê - AUMENTADO */}
+          <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 rounded-2xl shadow-2xl mb-6">
+            {/* Elementos decorativos maiores */}
+            <div className="absolute top-0 right-0 -mt-8 -mr-8 w-40 h-40 bg-white bg-opacity-10 rounded-full"></div>
+            <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-48 h-48 bg-white bg-opacity-5 rounded-full"></div>
+            <div className="absolute top-1/2 right-1/4 w-32 h-32 bg-white bg-opacity-5 rounded-full blur-2xl"></div>
             
-            <div className="relative">
-              <div className="flex flex-col lg:flex-row items-center justify-between">
-                <div className="flex items-center space-x-3 mb-3 lg:mb-0">
-                  <div className="bg-white bg-opacity-20 backdrop-blur-sm p-3 rounded-xl shadow-lg">
+            <div className="relative w-full px-8 py-6">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-5">
+                  <div className="bg-white bg-opacity-20 backdrop-blur-sm p-4 rounded-2xl shadow-lg transform hover:scale-105 transition-transform">
                     <Package className="w-8 h-8 text-white" />
                   </div>
-                  <div className="text-white">
-                    <h1 className="text-2xl md:text-3xl font-bold mb-1">Sistema de Gestão Hospitalar</h1>
-                    <div className="flex items-center space-x-4">
-                      <p className="text-blue-100 text-sm md:text-base">Controle inteligente de produtos e equipamentos médicos</p>
-                      
-                      {/* Status da Conexão */}
-                      <div className="flex items-center space-x-2">
-                        <connectionStatus.icon className={`w-4 h-4 text-${connectionStatus.color}-400`} />
-                        <span className="text-blue-100 text-xs">
-                          {connectionStatus.text} {connectionStatus.detail}
-                        </span>
-                      </div>
-                    </div>
+                  <div>
+                    <h1 className="text-2xl md:text-3xl font-bold text-white mb-1">Sistema de Gestão Hospitalar</h1>
+                    <p className="text-base text-blue-100">Controle inteligente de produtos e equipamentos médicos</p>
                   </div>
                 </div>
-                
-                <div className="flex items-center space-x-2">
-                  <div className="relative">
-                    <button
-                      id="user-menu-button"
-                      onClick={() => setShowUserMenu(!showUserMenu)}
-                      className="bg-white bg-opacity-20 backdrop-blur-sm hover:bg-opacity-30 text-white px-4 py-3 rounded-xl flex items-center space-x-2 transition-all duration-300 shadow-lg hover:shadow-xl"
-                    >
-                      <div className="flex items-center space-x-2">
-                        {currentUser.role === 'admin' ? (
-                          <Shield className="w-5 h-5" />
-                        ) : (
-                          <Users className="w-5 h-5" />
-                        )}
-                        <span className="hidden md:inline text-sm font-medium">{currentUser.name}</span>
+
+                <div className="flex items-center space-x-4">
+                  {/* Stats compactas com mais destaque */}
+                  <div className="hidden md:flex items-center space-x-6 mr-6">
+                    <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-4 py-2 rounded-xl">
+                      <div className={`w-2.5 h-2.5 rounded-full ${
+                        dbConnectionStatus === 'connected' ? 'bg-green-400 animate-pulse' : 'bg-red-400'
+                      }`}></div>
+                      <span className="text-white font-medium">{products.length} produtos</span>
+                    </div>
+                    {connectionLatency && (
+                      <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-4 py-2 rounded-xl">
+                        <Activity className="w-5 h-5 text-green-300" />
+                        <span className="text-white font-medium">{connectionLatency}ms</span>
                       </div>
-                    </button>
+                    )}
                   </div>
-                  
-                  {currentUser.role === 'admin' && (
-                    <>
-                      <button
-                        onClick={() => setShowDbStatus(!showDbStatus)}
-                        className="bg-white bg-opacity-20 backdrop-blur-sm hover:bg-opacity-30 text-white px-4 py-3 rounded-xl flex items-center space-x-2 transition-all duration-300 shadow-lg hover:shadow-xl"
-                        title="Painel Administrativo"
-                      >
-                        <Database className="w-5 h-5" />
-                        {dbStats && (
-                          <span className="hidden md:inline text-sm font-medium">
-                            {dbStats.totalProducts} produtos
-                          </span>
-                        )}
-                      </button>
-                      
-                      <button
-                        onClick={() => setShowDetailedStatus(true)}
-                        className="bg-white bg-opacity-20 backdrop-blur-sm hover:bg-opacity-30 text-white px-4 py-3 rounded-xl flex items-center space-x-2 transition-all duration-300 shadow-lg hover:shadow-xl"
-                        title="Status Detalhado do Supabase"
-                      >
-                        <Settings className="w-5 h-5" />
-                        <span className="hidden md:inline text-sm font-medium">Status</span>
-                      </button>
-                    </>
-                  )}
-                  
-                  {/* BOTÃO ATUALIZAR MODIFICADO */}
+
+                  {/* Botão Atualizar maior */}
                   <button
                     onClick={refreshData}
                     disabled={isLoading}
-                    className={`bg-white bg-opacity-20 backdrop-blur-sm hover:bg-opacity-30 text-white px-4 py-3 rounded-xl flex items-center space-x-2 transition-all duration-300 shadow-lg hover:shadow-xl ${
+                    className={`p-3 text-white hover:bg-white hover:bg-opacity-20 rounded-xl transition-all shadow-lg ${
                       isLoading ? 'opacity-50 cursor-not-allowed' : ''
                     }`}
                     title="Atualizar dados"
                   >
-                    <RefreshCw className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
-                    <span className="hidden md:inline text-sm font-medium">
-                      {isLoading ? 'Atualizando...' : 'Atualizar'}
-                    </span>
+                    <RefreshCw className={`w-6 h-6 ${isLoading ? 'animate-spin' : ''}`} />
                   </button>
-                  
+
+                  {/* Botões Admin maiores */}
+                  {currentUser.role === 'admin' && (
+                    <>
+                      <button
+                        onClick={() => setShowDbStatus(!showDbStatus)}
+                        className="p-3 text-white hover:bg-white hover:bg-opacity-20 rounded-xl transition-all shadow-lg"
+                        title="Painel administrativo"
+                      >
+                        <Database className="w-6 h-6" />
+                      </button>
+                      
+                      <button
+                        onClick={() => setShowDetailedStatus(true)}
+                        className="p-3 text-white hover:bg-white hover:bg-opacity-20 rounded-xl transition-all shadow-lg"
+                        title="Status detalhado"
+                      >
+                        <Settings className="w-6 h-6" />
+                      </button>
+                    </>
+                  )}
+
+                  <div className="h-10 w-px bg-white bg-opacity-30 mx-2"></div>
+
+                  {/* User Badge maior */}
+                  <button
+                    onClick={() => setShowUserMenu(!showUserMenu)}
+                    className="flex items-center space-x-3 bg-white bg-opacity-20 hover:bg-opacity-30 px-5 py-3 rounded-xl transition-all backdrop-blur-sm shadow-lg"
+                  >
+                    {currentUser.role === 'admin' ? (
+                      <Shield className="w-5 h-5 text-white" />
+                    ) : (
+                      <Users className="w-5 h-5 text-white" />
+                    )}
+                    <div className="text-left hidden md:block">
+                      <p className="text-sm font-bold text-white">{currentUser.name}</p>
+                      <p className="text-xs text-blue-100">{currentUser.role === 'admin' ? 'Administrador' : 'Usuário'}</p>
+                    </div>
+                  </button>
+
+                  {/* Botão Principal maior */}
                   <button
                     onClick={goToNewProduct}
-                    className="bg-white text-blue-600 hover:bg-blue-50 px-6 py-3 rounded-xl flex items-center space-x-2 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-1 font-semibold"
+                    className="bg-white text-blue-600 hover:bg-blue-50 px-6 py-3 rounded-xl flex items-center space-x-2 transition-all shadow-xl hover:shadow-2xl transform hover:-translate-y-1 font-bold"
                   >
-                    <Plus className="w-5 h-5" />
-                    <span>Novo Produto</span>
+                    <Plus className="w-6 h-6" />
+                    <span className="font-bold hidden md:inline">Novo Produto</span>
                   </button>
                 </div>
               </div>
@@ -424,7 +476,6 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                     </div>
                   </div>
                   
-                  {/* Estatísticas Principais */}
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-white mb-4">
                     <div>
                       <p className="text-xs opacity-80">Total de Produtos</p>
@@ -440,7 +491,6 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                     </div>
                   </div>
 
-                  {/* Informações de Armazenamento */}
                   {storageInfo && (
                     <div className="bg-white bg-opacity-20 rounded-lg p-3 mb-4">
                       <div className="flex items-center justify-between mb-3">
@@ -453,7 +503,6 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                         </span>
                       </div>
                       
-                      {/* Barra de Progresso */}
                       <div className="mb-3">
                         <div className="flex justify-between text-xs text-white mb-1">
                           <span>Usado: {formatBytes(storageInfo.estimatedStorage * 1024)}</span>
@@ -474,32 +523,9 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                           {storageInfo.usagePercentage.toFixed(1)}% utilizado
                         </p>
                       </div>
-
-                      <div className="grid grid-cols-2 gap-4 text-white text-xs">
-                        <div>
-                          <p className="opacity-80">Imagens Armazenadas</p>
-                          <p className="font-semibold">{storageInfo.totalImages}</p>
-                        </div>
-                        <div>
-                          <p className="opacity-80">Espaço Restante</p>
-                          <p className="font-semibold">{formatBytes(storageInfo.remainingStorage * 1024)}</p>
-                        </div>
-                      </div>
-
-                      {storageInfo.usagePercentage > 80 && (
-                        <div className="mt-3 bg-orange-500 bg-opacity-80 rounded-lg p-2">
-                          <div className="flex items-center space-x-2">
-                            <AlertTriangle className="w-4 h-4 text-white" />
-                            <p className="text-xs text-white font-medium">
-                              Aviso: Você está próximo do limite de armazenamento
-                            </p>
-                          </div>
-                        </div>
-                      )}
                     </div>
                   )}
                   
-                  {/* Ações Administrativas */}
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={handleExportData}
@@ -526,7 +552,6 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                       className={`bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-3 py-2 rounded-lg flex items-center justify-center transition-all ${
                         isLoading ? 'opacity-50 cursor-not-allowed' : ''
                       }`}
-                      title="Atualizar dados"
                     >
                       <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
                     </button>
@@ -536,61 +561,83 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
             </div>
           </div>
 
+          {/* Cards de Estatísticas - TAMANHO REDUZIDO */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-            <div className="bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 p-4 transform hover:-translate-y-1">
+            <div className="bg-white rounded-xl shadow-md hover:shadow-lg transition-all duration-300 p-4 transform hover:-translate-y-1 border border-gray-100">
               <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-gray-500 text-xs font-medium uppercase tracking-wide">Total de Produtos</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">{products.length}</p>
-                  <p className="text-green-600 text-xs mt-1">
-                    <span className="inline-flex items-center">
-                      <Package className="w-3 h-3 mr-1" />
-                      Produtos cadastrados
+                <div className="flex-1">
+                  <p className="text-gray-500 text-xs font-semibold uppercase tracking-wide mb-1">Total de Produtos</p>
+                  <div className="flex items-baseline space-x-2">
+                    <p className="text-2xl font-bold text-gray-900">{products.length}</p>
+                    <span className="flex items-center text-green-600 text-xs font-medium">
+                      <TrendingUp className="w-3 h-3 mr-1" />
+                      {productTrend}
                     </span>
+                  </div>
+                  <p className="text-green-600 text-xs mt-1.5 font-medium flex items-center">
+                    <Package className="w-3 h-3 mr-1" />
+                    Produtos cadastrados
                   </p>
                 </div>
-                <div className="bg-blue-100 p-2.5 rounded-xl">
-                  <Package className="w-6 h-6 text-blue-600" />
+                <div className="bg-gradient-to-br from-blue-500 to-blue-600 p-3 rounded-xl shadow-sm">
+                  <Package className="w-6 h-6 text-white" />
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 p-4 transform hover:-translate-y-1">
+            <div className="bg-white rounded-xl shadow-md hover:shadow-lg transition-all duration-300 p-4 transform hover:-translate-y-1 border border-gray-100">
               <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-gray-500 text-xs font-medium uppercase tracking-wide">Marcas Diferentes</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">
-                    {new Set(products.map(p => p.marca).filter(Boolean)).size}
-                  </p>
-                  <p className="text-indigo-600 text-xs mt-1">
-                    <span className="inline-flex items-center">
-                      <div className="w-3 h-3 mr-1 bg-indigo-600 rounded-full"></div>
-                      Fornecedores ativos
+                <div className="flex-1">
+                  <p className="text-gray-500 text-xs font-semibold uppercase tracking-wide mb-1">Marcas Diferentes</p>
+                  <div className="flex items-baseline space-x-2">
+                    <p className="text-2xl font-bold text-gray-900">
+                      {new Set(products.map(p => p.marca).filter(Boolean)).size}
+                    </p>
+                    <span className="flex items-center text-indigo-600 text-xs font-medium">
+                      <TrendingUp className="w-3 h-3 mr-1" />
+                      {brandTrend}
                     </span>
+                  </div>
+                  <p className="text-indigo-600 text-xs mt-1.5 font-medium flex items-center">
+                    <div className="w-3 h-3 mr-1 bg-indigo-600 rounded-full"></div>
+                    Fornecedores ativos
                   </p>
                 </div>
-                <div className="bg-indigo-100 p-2.5 rounded-xl">
-                  <div className="w-6 h-6 text-indigo-600 flex items-center justify-center font-bold text-base">🏭</div>
+                <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-3 rounded-xl shadow-sm">
+                  <div className="w-6 h-6 text-white flex items-center justify-center font-bold text-lg">🏭</div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 p-4 transform hover:-translate-y-1">
+            <div className="bg-white rounded-xl shadow-md hover:shadow-lg transition-all duration-300 p-4 transform hover:-translate-y-1 border border-gray-100">
               <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-gray-500 text-xs font-medium uppercase tracking-wide">Armazenamento</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">
-                    {storageInfo ? `${storageInfo.usagePercentage.toFixed(0)}%` : '...'}
+                <div className="flex-1">
+                  <p className="text-gray-500 text-xs font-semibold uppercase tracking-wide mb-1">Armazenamento</p>
+                  <div className="flex items-baseline space-x-2">
+                    <p className="text-2xl font-bold text-gray-900">
+                      {storageInfo ? `${storageInfo.usagePercentage.toFixed(0)}%` : '...'}
+                    </p>
+                  </div>
+                  <p className={`text-xs mt-1.5 font-medium text-${storageStatus.color}-600 flex items-center`}>
+                    <HardDrive className="w-3 h-3 mr-1" />
+                    {storageStatus.text}
                   </p>
-                  <p className={`text-xs mt-1 text-${storageStatus.color}-600`}>
-                    <span className="inline-flex items-center">
-                      <HardDrive className="w-3 h-3 mr-1" />
-                      {storageStatus.text}
-                    </span>
-                  </p>
+                  {/* Mini barra de progresso */}
+                  {storageInfo && (
+                    <div className="mt-2 w-full bg-gray-200 rounded-full h-1">
+                      <div 
+                        className={`h-1 rounded-full bg-gradient-to-r ${
+                          storageInfo.usagePercentage < 50 ? 'from-green-400 to-green-500' :
+                          storageInfo.usagePercentage < 80 ? 'from-yellow-400 to-yellow-500' :
+                          'from-red-400 to-red-500'
+                        }`}
+                        style={{ width: `${storageInfo.usagePercentage}%` }}
+                      ></div>
+                    </div>
+                  )}
                 </div>
-                <div className={`bg-${storageStatus.color}-100 p-2.5 rounded-xl`}>
-                  <HardDrive className={`w-6 h-6 text-${storageStatus.color}-600`} />
+                <div className={`bg-gradient-to-br from-${storageStatus.color}-500 to-${storageStatus.color}-600 p-3 rounded-xl shadow-sm`}>
+                  <HardDrive className="w-6 h-6 text-white" />
                 </div>
               </div>
             </div>
@@ -608,52 +655,69 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
             </div>
           )}
 
-          {/* Lista de Produtos */}
+          {/* Lista de Produtos MELHORADA */}
           {!isLoading && products.length > 0 && (
             <div className="bg-white rounded-xl shadow-xl overflow-hidden border border-gray-100">
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-3 border-b border-gray-200">
+              <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 border-b border-gray-200">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                  <div className="flex items-center">
-                    <Package className="w-6 h-6 mr-3 text-blue-600" />
-                    <h3 className="text-xl font-semibold text-gray-800">Lista de Produtos</h3>
-                    {filteredProducts.length > 0 && (
-                      <span className="ml-3 bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
-                        {filteredProducts.length} {filteredProducts.length === 1 ? 'item' : 'itens'}
-                      </span>
-                    )}
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center">
+                      <Package className="w-6 h-6 mr-3 text-blue-600" />
+                      <h3 className="text-xl font-semibold text-gray-800">Lista de Produtos</h3>
+                      {filteredProducts.length > 0 && (
+                        <span className="ml-3 bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
+                          {filteredProducts.length} {filteredProducts.length === 1 ? 'item' : 'itens'}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Toggle View Mode */}
+                    <div className="flex items-center space-x-1 bg-gray-200 rounded-lg p-1 lg:hidden">
+                      <button
+                        onClick={() => setViewMode('table')}
+                        className={`p-1.5 rounded transition-all ${
+                          viewMode === 'table' ? 'bg-white shadow-sm' : 'text-gray-600'
+                        }`}
+                      >
+                        <List className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => setViewMode('grid')}
+                        className={`p-1.5 rounded transition-all ${
+                          viewMode === 'grid' ? 'bg-white shadow-sm' : 'text-gray-600'
+                        }`}
+                      >
+                        <Grid className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                   
-                  {/* Barra de Busca na Tabela com Filtro */}
-                  <div className="flex-1 max-w-md">
+                  <div className="flex-1 max-w-2xl">
                     <div className="flex items-center space-x-2">
-                      {/* Barra de Busca */}
                       <div className="relative flex-1">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                           <Search className="h-5 w-5 text-gray-400" />
                         </div>
                         <input
                           type="text"
-                          placeholder="Buscar produtos..."
+                          placeholder="Buscar por nome, código ou marca..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
-                          className="block w-full pl-10 pr-10 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 bg-white hover:border-gray-400"
+                          className="block w-full pl-10 pr-10 py-3 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 bg-white hover:border-gray-400"
                         />
                         {searchTerm && (
                           <button
                             onClick={() => setSearchTerm('')}
                             className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
                           >
-                            <div className="w-4 h-4 bg-gray-200 hover:bg-gray-300 rounded-full flex items-center justify-center text-xs font-bold transition-colors">
-                              ✕
-                            </div>
+                            <X className="w-4 h-4" />
                           </button>
                         )}
                       </div>
 
-                      {/* Botão de Filtro */}
                       <button
                         onClick={() => setShowFilters(!showFilters)}
-                        className={`relative p-2.5 rounded-lg transition-all duration-200 flex items-center justify-center ${
+                        className={`relative p-3 rounded-lg transition-all duration-200 flex items-center justify-center ${
                           hasActiveFilters
                             ? 'bg-blue-600 text-white shadow-lg'
                             : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -662,26 +726,41 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                       >
                         <Filter className="w-5 h-5" />
                         {hasActiveFilters && (
-                          <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full flex items-center justify-center">
-                            <span className="text-xs text-white font-bold">!</span>
+                          <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
+                            <span className="text-xs text-white font-bold">
+                              {Object.values(filters).filter(Boolean).length + (searchTerm ? 1 : 0)}
+                            </span>
                           </div>
                         )}
                       </button>
-                    </div>
-                    
-                    {searchTerm && (
-                      <div className="mt-2 text-right">
-                        <span className="inline-flex items-center px-2 py-1 rounded text-xs bg-blue-100 text-blue-800">
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-1"></div>
-                          {filteredProducts.length} resultado(s)
-                        </span>
+
+                      {/* Toggle View Desktop */}
+                      <div className="hidden lg:flex items-center space-x-1 bg-gray-200 rounded-lg p-1">
+                        <button
+                          onClick={() => setViewMode('table')}
+                          className={`p-2 rounded transition-all ${
+                            viewMode === 'table' ? 'bg-white shadow-sm' : 'text-gray-600'
+                          }`}
+                          title="Visualização em tabela"
+                        >
+                          <List className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setViewMode('grid')}
+                          className={`p-2 rounded transition-all ${
+                            viewMode === 'grid' ? 'bg-white shadow-sm' : 'text-gray-600'
+                          }`}
+                          title="Visualização em grade"
+                        >
+                          <Grid className="w-4 h-4" />
+                        </button>
                       </div>
-                    )}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Painel de Filtros Expansível */}
+              {/* Filtros */}
               {showFilters && (
                 <div className="border-b border-gray-200 bg-gray-50 p-4">
                   <div className="flex items-center justify-between mb-3">
@@ -697,11 +776,8 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                   </div>
                   
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                    {/* Filtro por Marca */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Marca
-                      </label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Marca</label>
                       <select
                         value={filters.marca}
                         onChange={(e) => setFilters(prev => ({ ...prev, marca: e.target.value }))}
@@ -714,11 +790,8 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                       </select>
                     </div>
 
-                    {/* Filtro por Imagens */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Imagens
-                      </label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Imagens</label>
                       <select
                         value={filters.hasImages}
                         onChange={(e) => setFilters(prev => ({ ...prev, hasImages: e.target.value }))}
@@ -730,7 +803,6 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                       </select>
                     </div>
 
-                    {/* Botão Limpar Filtros */}
                     <div className="flex items-end">
                       <button
                         onClick={clearAllFilters}
@@ -746,7 +818,6 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                     </div>
                   </div>
 
-                  {/* Resumo dos Filtros Ativos */}
                   {hasActiveFilters && (
                     <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
                       <p className="text-sm text-blue-800 font-medium mb-2">Filtros aplicados:</p>
@@ -778,127 +849,314 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                       </div>
                     </div>
                   )}
+                </div>
+              )}
 
-                  {/* Estatísticas dos Resultados */}
-                  <div className="mt-3 text-sm text-gray-600">
-                    Mostrando <span className="font-semibold text-gray-900">{filteredProducts.length}</span> de{' '}
-                    <span className="font-semibold text-gray-900">{products.length}</span> produtos
-                    {hasActiveFilters && filteredProducts.length === 0 && (
-                      <span className="ml-2 text-orange-600 font-medium">• Nenhum produto encontrado</span>
-                    )}
+              {/* Ações em Massa */}
+              {selectedProducts.length > 0 && (
+                <div className="bg-blue-50 border-b border-blue-200 px-6 py-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-blue-800">
+                      {selectedProducts.length} produto(s) selecionado(s)
+                    </span>
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => setSelectedProducts([])}
+                        className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+                      >
+                        Limpar seleção
+                      </button>
+                      {currentUser.role === 'admin' && (
+                        <button
+                          onClick={handleBulkDelete}
+                          className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center space-x-2"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span>Excluir Selecionados</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
 
-              <div className={`overflow-x-auto ${products.length >= 3 ? 'max-h-80 overflow-y-auto' : ''}`}>
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50 sticky top-0 z-10">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Imagem
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Código
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Nome do Produto
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Marca
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Descrição
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Ações
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-100">
-                    {filteredProducts.map((product) => (
-                      <tr key={product.id} className="hover:bg-blue-50 transition-colors duration-200">
-                        <td className="px-6 py-3 whitespace-nowrap">
-                          <div className="flex-shrink-0 h-16 w-16">
-                            {product.fotos && product.fotos.length > 0 ? (
-                              <div className="relative group">
-                                <img
-                                  src={product.fotos[0].url}
-                                  alt={product.nome}
-                                  className="h-16 w-16 rounded-xl object-contain cursor-pointer border-2 border-gray-200 group-hover:border-blue-300 transition-all duration-200 shadow-sm bg-white"
-                                  onClick={() => viewProduct(product)}
-                                />
-                                {product.fotos.length > 1 && (
-                                  <div className="absolute -top-2 -right-2 bg-gradient-to-r from-blue-500 to-purple-500 text-white text-xs rounded-full h-6 w-6 flex items-center justify-center font-bold shadow-lg">
-                                    {product.fotos.length}
-                                  </div>
+              {/* Visualização Tabela */}
+              {viewMode === 'table' && (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50 sticky top-0 z-10">
+                      <tr>
+                        {currentUser.role === 'admin' && (
+                          <th className="px-6 py-3 text-left">
+                            <button
+                              onClick={toggleSelectAll}
+                              className="text-gray-600 hover:text-gray-900"
+                            >
+                              {selectedProducts.length === filteredProducts.length ? (
+                                <CheckSquare className="w-5 h-5" />
+                              ) : (
+                                <Square className="w-5 h-5" />
+                              )}
+                            </button>
+                          </th>
+                        )}
+                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                          Imagem
+                        </th>
+                        <th 
+                          className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors"
+                          onClick={() => handleSort('codigo')}
+                        >
+                          <div className="flex items-center space-x-1">
+                            <span>Código</span>
+                            {sortConfig.key === 'codigo' && (
+                              sortConfig.direction === 'asc' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />
+                            )}
+                          </div>
+                        </th>
+                        <th 
+                          className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors"
+                          onClick={() => handleSort('nome')}
+                        >
+                          <div className="flex items-center space-x-1">
+                            <span>Nome do Produto</span>
+                            {sortConfig.key === 'nome' && (
+                              sortConfig.direction === 'asc' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />
+                            )}
+                          </div>
+                        </th>
+                        <th 
+                          className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors"
+                          onClick={() => handleSort('marca')}
+                        >
+                          <div className="flex items-center space-x-1">
+                            <span>Marca</span>
+                            {sortConfig.key === 'marca' && (
+                              sortConfig.direction === 'asc' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />
+                            )}
+                          </div>
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                          Descrição
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                          Ações
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-100">
+                      {filteredProducts.map((product, index) => (
+                        <tr 
+                          key={product.id} 
+                          className={`hover:bg-blue-50 transition-colors duration-200 ${
+                            index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                          }`}
+                        >
+                          {currentUser.role === 'admin' && (
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <button
+                                onClick={() => toggleSelectProduct(product.id)}
+                                className="text-gray-600 hover:text-blue-600"
+                              >
+                                {selectedProducts.includes(product.id) ? (
+                                  <CheckSquare className="w-5 h-5 text-blue-600" />
+                                ) : (
+                                  <Square className="w-5 h-5" />
                                 )}
-                                <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 rounded-xl transition-all duration-200 flex items-center justify-center">
-                                  <Eye className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+                              </button>
+                            </td>
+                          )}
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="flex-shrink-0 h-20 w-20">
+                              {product.fotos && product.fotos.length > 0 ? (
+                                <div className="relative group">
+                                  <img
+                                    src={product.fotos[0].url}
+                                    alt={product.nome}
+                                    className="h-20 w-20 rounded-xl object-contain cursor-pointer border-2 border-gray-200 group-hover:border-blue-400 transition-all duration-200 shadow-sm bg-white group-hover:scale-105"
+                                    onClick={() => viewProduct(product)}
+                                  />
+                                  {product.fotos.length > 1 && (
+                                    <div className="absolute -top-2 -right-2 bg-gradient-to-r from-blue-500 to-purple-500 text-white text-xs rounded-full h-6 w-6 flex items-center justify-center font-bold shadow-lg">
+                                      {product.fotos.length}
+                                    </div>
+                                  )}
+                                  <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 rounded-xl transition-all duration-200 flex items-center justify-center">
+                                    <Eye className="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+                                  </div>
                                 </div>
-                              </div>
-                            ) : (
-                              <div className="h-16 w-16 bg-gradient-to-br from-gray-100 to-gray-200 rounded-xl flex items-center justify-center border-2 border-gray-200 cursor-pointer hover:border-blue-300 transition-all duration-200"
-                                   onClick={() => viewProduct(product)}>
-                                <Package className="h-8 w-8 text-gray-400" />
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-6 py-3 whitespace-nowrap">
-                          <span className="inline-flex px-3 py-1 text-sm font-medium rounded-full bg-gradient-to-r from-blue-100 to-blue-200 text-blue-800 border border-blue-200">
-                            {product.codigo}
-                          </span>
-                        </td>
-                        <td className="px-6 py-3 whitespace-nowrap">
-                          <div className="text-sm font-semibold text-gray-900 cursor-pointer hover:text-blue-600 hover:underline transition-colors duration-200" 
-                               onClick={() => viewProduct(product)}>
-                            {product.nome}
-                          </div>
-                        </td>
-                        <td className="px-6 py-3 whitespace-nowrap">
-                          <div className="text-sm text-gray-700 font-medium">{product.marca}</div>
-                        </td>
-                        <td className="px-6 py-3">
-                          <div className="text-sm text-gray-600 max-w-xs truncate">
-                            {product.descricao || (
-                              <span className="italic text-gray-400">Sem descrição</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-6 py-3 whitespace-nowrap">
-                          <div className="flex space-x-2">
+                              ) : (
+                                <div className="h-20 w-20 bg-gradient-to-br from-gray-100 to-gray-200 rounded-xl flex items-center justify-center border-2 border-gray-200 cursor-pointer hover:border-blue-300 transition-all duration-200"
+                                     onClick={() => viewProduct(product)}>
+                                  <Package className="h-10 w-10 text-gray-400" />
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className="inline-flex px-3 py-1.5 text-sm font-medium rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
+                              {product.codigo}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div 
+                              className="text-sm font-bold text-gray-900 cursor-pointer hover:text-blue-600 hover:underline transition-colors duration-200" 
+                              onClick={() => viewProduct(product)}
+                            >
+                              {product.nome}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm text-gray-700 font-semibold">{product.marca}</div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="text-sm text-gray-600 max-w-xs truncate">
+                              {product.descricao || (
+                                <span className="italic text-gray-400">Sem descrição</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="flex space-x-2">
+                              <button
+                                onClick={() => viewProduct(product)}
+                                className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-100 rounded-lg transition-all duration-200 transform hover:scale-110"
+                                title="Visualizar"
+                              >
+                                <Eye className="h-5 w-5" />
+                              </button>
+                              {currentUser.role === 'admin' && (
+                                <>
+                                  <button
+                                    onClick={() => handleEdit(product)}
+                                    className="p-2 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-100 rounded-lg transition-all duration-200 transform hover:scale-110"
+                                    title="Editar"
+                                  >
+                                    <Edit3 className="h-5 w-5" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDelete(product.id)}
+                                    className="p-2 text-red-600 hover:text-red-800 hover:bg-red-100 rounded-lg transition-all duration-200 transform hover:scale-110"
+                                    title="Excluir"
+                                  >
+                                    <Trash2 className="h-5 w-5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Visualização Grid */}
+              {viewMode === 'grid' && (
+                <div className="p-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {filteredProducts.map((product) => (
+                      <div 
+                        key={product.id}
+                        className="bg-white border-2 border-gray-200 rounded-xl hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 overflow-hidden group"
+                      >
+                        {/* Imagem do Card */}
+                        <div className="relative h-48 bg-gradient-to-br from-gray-50 to-gray-100">
+                          {product.fotos && product.fotos.length > 0 ? (
+                            <>
+                              <img
+                                src={product.fotos[0].url}
+                                alt={product.nome}
+                                className="w-full h-full object-contain p-4 cursor-pointer group-hover:scale-110 transition-transform duration-300"
+                                onClick={() => viewProduct(product)}
+                              />
+                              {product.fotos.length > 1 && (
+                                <div className="absolute top-3 right-3 bg-gradient-to-r from-blue-500 to-purple-500 text-white text-xs rounded-full h-7 w-7 flex items-center justify-center font-bold shadow-lg">
+                                  {product.fotos.length}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <Package className="w-16 h-16 text-gray-300" />
+                            </div>
+                          )}
+                          
+                          {/* Checkbox Seleção */}
+                          {currentUser.role === 'admin' && (
+                            <div className="absolute top-3 left-3">
+                              <button
+                                onClick={() => toggleSelectProduct(product.id)}
+                                className="bg-white rounded-lg p-1.5 shadow-md hover:shadow-lg transition-all"
+                              >
+                                {selectedProducts.includes(product.id) ? (
+                                  <CheckSquare className="w-5 h-5 text-blue-600" />
+                                ) : (
+                                  <Square className="w-5 h-5 text-gray-400" />
+                                )}
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Overlay com ações rápidas */}
+                          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100">
                             <button
                               onClick={() => viewProduct(product)}
-                              className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-100 rounded-lg transition-all duration-200 transform hover:scale-110"
-                              title="Visualizar"
+                              className="bg-white text-blue-600 px-4 py-2 rounded-lg font-semibold flex items-center space-x-2 transform scale-90 group-hover:scale-100 transition-transform"
                             >
-                              <Eye className="h-5 w-5" />
+                              <Eye className="w-4 h-4" />
+                              <span>Ver Detalhes</span>
                             </button>
-                            {currentUser.role === 'admin' && (
-                              <>
-                                <button
-                                  onClick={() => handleEdit(product)}
-                                  className="p-2 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-100 rounded-lg transition-all duration-200 transform hover:scale-110"
-                                  title="Editar"
-                                >
-                                  <Edit3 className="h-5 w-5" />
-                                </button>
-                                <button
-                                  onClick={() => handleDelete(product.id)}
-                                  className="p-2 text-red-600 hover:text-red-800 hover:bg-red-100 rounded-lg transition-all duration-200 transform hover:scale-110"
-                                  title="Excluir"
-                                >
-                                  <Trash2 className="h-5 w-5" />
-                                </button>
-                              </>
-                            )}
                           </div>
-                        </td>
-                      </tr>
+                        </div>
+
+                        {/* Conteúdo do Card */}
+                        <div className="p-4">
+                          <span className="inline-flex px-2 py-1 text-xs font-medium rounded-md bg-blue-50 text-blue-700 border border-blue-200 mb-2">
+                            {product.codigo}
+                          </span>
+                          
+                          <h3 
+                            className="text-base font-bold text-gray-900 mb-1 cursor-pointer hover:text-blue-600 transition-colors line-clamp-2"
+                            onClick={() => viewProduct(product)}
+                          >
+                            {product.nome}
+                          </h3>
+                          
+                          <p className="text-sm text-gray-600 font-medium mb-3">{product.marca}</p>
+                          
+                          {product.descricao && (
+                            <p className="text-xs text-gray-500 line-clamp-2 mb-3">
+                              {product.descricao}
+                            </p>
+                          )}
+
+                          {/* Ações do Card */}
+                          {currentUser.role === 'admin' && (
+                            <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+                              <button
+                                onClick={() => handleEdit(product)}
+                                className="flex items-center space-x-1 text-indigo-600 hover:text-indigo-800 text-sm font-medium"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                                <span>Editar</span>
+                              </button>
+                              <button
+                                onClick={() => handleDelete(product.id)}
+                                className="flex items-center space-x-1 text-red-600 hover:text-red-800 text-sm font-medium"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                                <span>Excluir</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1056,6 +1314,13 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
               opacity: 1;
               transform: translateY(0);
             }
+          }
+
+          .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
           }
         `}</style>
       </div>
