@@ -359,157 +359,213 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 px-4 py-2">
         <div className="w-full">
-          {/* Header com Degradê - AUMENTADO */}
-          <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 rounded-2xl shadow-2xl mb-6">
-            {/* Elementos decorativos maiores */}
-            <div className="absolute top-0 right-0 -mt-8 -mr-8 w-40 h-40 bg-white bg-opacity-10 rounded-full"></div>
-            <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-48 h-48 bg-white bg-opacity-5 rounded-full"></div>
-            <div className="absolute top-1/2 right-1/4 w-32 h-32 bg-white bg-opacity-5 rounded-full blur-2xl"></div>
-            
-            <div className="relative w-full px-8 py-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-5">
-                  <div className="bg-white bg-opacity-20 backdrop-blur-sm p-4 rounded-2xl shadow-lg transform hover:scale-105 transition-transform">
-                    <Package className="w-8 h-8 text-white" />
+          {/* Header com Degradê - RESPONSIVO MELHORADO */}
+          <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 rounded-xl md:rounded-2xl shadow-2xl mb-4 md:mb-6">
+            {/* Elementos decorativos */}
+            <div className="absolute top-0 right-0 -mt-8 -mr-8 w-32 md:w-40 h-32 md:h-40 bg-white bg-opacity-10 rounded-full"></div>
+            <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-40 md:w-48 h-40 md:h-48 bg-white bg-opacity-5 rounded-full"></div>
+            <div className="absolute top-1/2 right-1/4 w-24 md:w-32 h-24 md:h-32 bg-white bg-opacity-5 rounded-full blur-2xl"></div>
+
+            <div className="relative w-full px-3 sm:px-6 md:px-8 py-4 md:py-6">
+              {/* Primeira linha: Logo e Título + Botões Mobile */}
+              <div className="flex items-center justify-between mb-3 md:mb-0">
+                <div className="flex items-center space-x-2 sm:space-x-3 md:space-x-5 flex-1 min-w-0">
+                  <div className="bg-white bg-opacity-20 backdrop-blur-sm p-2 sm:p-3 md:p-4 rounded-xl md:rounded-2xl shadow-lg transform hover:scale-105 transition-transform flex-shrink-0">
+                    <Package className="w-5 h-5 sm:w-6 sm:h-6 md:w-8 md:h-8 text-white" />
                   </div>
-                  <div>
-                    <h1 className="text-2xl md:text-3xl font-bold text-white mb-1">Sistema de Gestão Hospitalar</h1>
-                    <p className="text-base text-blue-100">Controle inteligente de produtos e equipamentos médicos</p>
+                  <div className="min-w-0 flex-1">
+                    <h1 className="text-base sm:text-xl md:text-2xl lg:text-3xl font-bold text-white mb-0.5 md:mb-1 truncate">
+                      Sistema de Gestão Hospitalar
+                    </h1>
+                    <p className="text-xs sm:text-sm md:text-base text-blue-100 hidden sm:block truncate">
+                      Controle inteligente de produtos e equipamentos médicos
+                    </p>
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-4">
-                  {/* Stats compactas com mais destaque */}
-                  <div className="hidden md:flex items-center space-x-6 mr-6">
-                    <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-4 py-2 rounded-xl">
-                      <div className={`w-2.5 h-2.5 rounded-full ${
-                        dbConnectionStatus === 'connected' ? 'bg-green-400 animate-pulse' : 'bg-red-400'
-                      }`}></div>
-                      <span className="text-white font-medium">{products.length} produtos</span>
-                    </div>
-                    {connectionLatency && (
-                      <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-4 py-2 rounded-xl">
-                        <Activity className="w-5 h-5 text-green-300" />
-                        <span className="text-white font-medium">{connectionLatency}ms</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Botão Atualizar maior */}
+                {/* Botões Mobile (apenas em telas pequenas) */}
+                <div className="flex md:hidden items-center space-x-2 flex-shrink-0">
                   <button
                     onClick={refreshData}
                     disabled={isLoading}
-                    className={`p-3 text-white hover:bg-white hover:bg-opacity-20 rounded-xl transition-all shadow-lg ${
+                    className={`p-2 text-white hover:bg-white hover:bg-opacity-20 rounded-lg transition-all ${
                       isLoading ? 'opacity-50 cursor-not-allowed' : ''
                     }`}
                     title="Atualizar dados"
                   >
-                    <RefreshCw className={`w-6 h-6 ${isLoading ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
                   </button>
 
-                  {/* Botões Admin maiores */}
-                  {currentUser.role === 'admin' && (
-                    <>
-                      <button
-                        onClick={() => setShowDbStatus(!showDbStatus)}
-                        className="p-3 text-white hover:bg-white hover:bg-opacity-20 rounded-xl transition-all shadow-lg"
-                        title="Painel administrativo"
-                      >
-                        <Database className="w-6 h-6" />
-                      </button>
-                      
-                      <button
-                        onClick={() => setShowDetailedStatus(true)}
-                        className="p-3 text-white hover:bg-white hover:bg-opacity-20 rounded-xl transition-all shadow-lg"
-                        title="Status detalhado"
-                      >
-                        <Settings className="w-6 h-6" />
-                      </button>
-                    </>
-                  )}
-
-                  <div className="h-10 w-px bg-white bg-opacity-30 mx-2"></div>
-
-                  {/* User Badge maior */}
                   <button
                     onClick={() => setShowUserMenu(!showUserMenu)}
-                    className="flex items-center space-x-3 bg-white bg-opacity-20 hover:bg-opacity-30 px-5 py-3 rounded-xl transition-all backdrop-blur-sm shadow-lg"
+                    className="flex items-center space-x-2 bg-white bg-opacity-20 hover:bg-opacity-30 px-3 py-2 rounded-lg transition-all backdrop-blur-sm"
                   >
                     {currentUser.role === 'admin' ? (
-                      <Shield className="w-5 h-5 text-white" />
+                      <Shield className="w-4 h-4 text-white" />
                     ) : (
-                      <Users className="w-5 h-5 text-white" />
+                      <Users className="w-4 h-4 text-white" />
                     )}
-                    <div className="text-left hidden md:block">
-                      <p className="text-sm font-bold text-white">{currentUser.name}</p>
-                      <p className="text-xs text-blue-100">{currentUser.role === 'admin' ? 'Administrador' : 'Usuário'}</p>
-                    </div>
                   </button>
 
-                  {/* Botão Principal maior */}
                   <button
                     onClick={goToNewProduct}
-                    className="bg-white text-blue-600 hover:bg-blue-50 px-6 py-3 rounded-xl flex items-center space-x-2 transition-all shadow-xl hover:shadow-2xl transform hover:-translate-y-1 font-bold"
+                    className="bg-white text-blue-600 hover:bg-blue-50 p-2 rounded-lg transition-all shadow-lg flex items-center"
                   >
-                    <Plus className="w-6 h-6" />
-                    <span className="font-bold hidden md:inline">Novo Produto</span>
+                    <Plus className="w-5 h-5" />
                   </button>
                 </div>
               </div>
 
+              {/* Segunda linha: Stats e Ações (Desktop) */}
+              <div className="hidden md:flex items-center justify-between mt-4">
+                <div className="flex items-center space-x-4 lg:space-x-6">
+                  {/* Stats compactas */}
+                  <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-3 lg:px-4 py-2 rounded-xl">
+                    <div className={`w-2.5 h-2.5 rounded-full ${
+                      dbConnectionStatus === 'connected' ? 'bg-green-400 animate-pulse' : 'bg-red-400'
+                    }`}></div>
+                    <span className="text-white font-medium text-sm lg:text-base">{products.length} produtos</span>
+                  </div>
+                  {connectionLatency && (
+                    <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-3 lg:px-4 py-2 rounded-xl">
+                      <Activity className="w-4 h-4 lg:w-5 lg:h-5 text-green-300" />
+                      <span className="text-white font-medium text-sm lg:text-base">{connectionLatency}ms</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center space-x-2 lg:space-x-3">
+                  {/* Botão Atualizar */}
+                  <button
+                    onClick={refreshData}
+                    disabled={isLoading}
+                    className={`p-2 lg:p-3 text-white hover:bg-white hover:bg-opacity-20 rounded-xl transition-all shadow-lg ${
+                      isLoading ? 'opacity-50 cursor-not-allowed' : ''
+                    }`}
+                    title="Atualizar dados"
+                  >
+                    <RefreshCw className={`w-5 h-5 lg:w-6 lg:h-6 ${isLoading ? 'animate-spin' : ''}`} />
+                  </button>
+
+                  {/* Botões Admin */}
+                  {currentUser.role === 'admin' && (
+                    <>
+                      <button
+                        onClick={() => setShowDbStatus(!showDbStatus)}
+                        className="p-2 lg:p-3 text-white hover:bg-white hover:bg-opacity-20 rounded-xl transition-all shadow-lg"
+                        title="Painel administrativo"
+                      >
+                        <Database className="w-5 h-5 lg:w-6 lg:h-6" />
+                      </button>
+
+                      <button
+                        onClick={() => setShowDetailedStatus(true)}
+                        className="p-2 lg:p-3 text-white hover:bg-white hover:bg-opacity-20 rounded-xl transition-all shadow-lg"
+                        title="Status detalhado"
+                      >
+                        <Settings className="w-5 h-5 lg:w-6 lg:h-6" />
+                      </button>
+                    </>
+                  )}
+
+                  <div className="h-8 lg:h-10 w-px bg-white bg-opacity-30"></div>
+
+                  {/* User Badge */}
+                  <button
+                    onClick={() => setShowUserMenu(!showUserMenu)}
+                    className="flex items-center space-x-2 lg:space-x-3 bg-white bg-opacity-20 hover:bg-opacity-30 px-3 lg:px-5 py-2 lg:py-3 rounded-xl transition-all backdrop-blur-sm shadow-lg"
+                  >
+                    {currentUser.role === 'admin' ? (
+                      <Shield className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
+                    ) : (
+                      <Users className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
+                    )}
+                    <div className="text-left">
+                      <p className="text-xs lg:text-sm font-bold text-white truncate max-w-[120px]">{currentUser.name}</p>
+                      <p className="text-xs text-blue-100">{currentUser.role === 'admin' ? 'Admin' : 'Usuário'}</p>
+                    </div>
+                  </button>
+
+                  {/* Botão Principal */}
+                  <button
+                    onClick={goToNewProduct}
+                    className="bg-white text-blue-600 hover:bg-blue-50 px-4 lg:px-6 py-2 lg:py-3 rounded-xl flex items-center space-x-2 transition-all shadow-xl hover:shadow-2xl transform hover:-translate-y-1 font-bold"
+                  >
+                    <Plus className="w-5 h-5 lg:w-6 lg:h-6" />
+                    <span className="font-bold text-sm lg:text-base">Novo Produto</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Stats Mobile (apenas em telas pequenas) */}
+              <div className="flex md:hidden items-center justify-between mt-3 pt-3 border-t border-white border-opacity-20">
+                <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-3 py-1.5 rounded-lg flex-1 mr-2">
+                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                    dbConnectionStatus === 'connected' ? 'bg-green-400 animate-pulse' : 'bg-red-400'
+                  }`}></div>
+                  <span className="text-white font-medium text-xs truncate">{products.length} produtos</span>
+                </div>
+                {connectionLatency && (
+                  <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-3 py-1.5 rounded-lg">
+                    <Activity className="w-3 h-3 text-green-300 flex-shrink-0" />
+                    <span className="text-white font-medium text-xs">{connectionLatency}ms</span>
+                  </div>
+                )}
+              </div>
+
               {showDbStatus && dbStats && currentUser.role === 'admin' && (
-                <div className="mt-4 bg-white bg-opacity-20 backdrop-blur-sm rounded-lg p-4">
-                  <div className="flex items-center justify-between mb-4">
-                    <h4 className="text-white font-semibold text-sm flex items-center">
-                      <Database className="w-4 h-4 mr-2" />
+                <div className="mt-3 md:mt-4 bg-white bg-opacity-20 backdrop-blur-sm rounded-lg p-3 md:p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 md:mb-4">
+                    <h4 className="text-white font-semibold text-xs sm:text-sm flex items-center">
+                      <Database className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
                       Painel Administrativo
                     </h4>
                     <div className="flex items-center space-x-2">
-                      <span className="bg-red-500 bg-opacity-80 text-white px-2 py-1 rounded-full text-xs font-bold">
+                      <span className="bg-red-500 bg-opacity-80 text-white px-2 py-0.5 sm:py-1 rounded-full text-xs font-bold">
                         ADMIN
                       </span>
-                      <span className={`px-2 py-1 rounded-full text-xs font-bold ${
+                      <span className={`px-2 py-0.5 sm:py-1 rounded-full text-xs font-bold ${
                         dbConnectionStatus === 'connected' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
                       }`}>
                         SUPABASE
                       </span>
                     </div>
                   </div>
-                  
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-white mb-4">
+
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3 md:gap-4 text-white mb-3 md:mb-4">
                     <div>
-                      <p className="text-xs opacity-80">Total de Produtos</p>
-                      <p className="text-xl font-bold">{dbStats.totalProducts}</p>
+                      <p className="text-xs opacity-80 truncate">Produtos</p>
+                      <p className="text-lg sm:text-xl md:text-2xl font-bold">{dbStats.totalProducts}</p>
                     </div>
                     <div>
-                      <p className="text-xs opacity-80">Marcas</p>
-                      <p className="text-xl font-bold">{dbStats.totalBrands}</p>
+                      <p className="text-xs opacity-80 truncate">Marcas</p>
+                      <p className="text-lg sm:text-xl md:text-2xl font-bold">{dbStats.totalBrands}</p>
                     </div>
                     <div>
-                      <p className="text-xs opacity-80">Total de Imagens</p>
-                      <p className="text-xl font-bold">{dbStats.totalImages}</p>
+                      <p className="text-xs opacity-80 truncate">Imagens</p>
+                      <p className="text-lg sm:text-xl md:text-2xl font-bold">{dbStats.totalImages}</p>
                     </div>
                   </div>
 
                   {storageInfo && (
-                    <div className="bg-white bg-opacity-20 rounded-lg p-3 mb-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <h5 className="text-white font-medium text-sm flex items-center">
-                          <HardDrive className="w-4 h-4 mr-2" />
+                    <div className="bg-white bg-opacity-20 rounded-lg p-2 sm:p-3 mb-3 md:mb-4">
+                      <div className="flex items-center justify-between mb-2 sm:mb-3">
+                        <h5 className="text-white font-medium text-xs sm:text-sm flex items-center">
+                          <HardDrive className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
                           Armazenamento
                         </h5>
                         <span className={`text-xs font-medium text-${storageStatus.color}-300`}>
                           {storageStatus.text}
                         </span>
                       </div>
-                      
-                      <div className="mb-3">
-                        <div className="flex justify-between text-xs text-white mb-1">
+
+                      <div className="mb-2 sm:mb-3">
+                        <div className="flex flex-col sm:flex-row sm:justify-between text-xs text-white mb-1 gap-1">
                           <span>Usado: {formatBytes(storageInfo.estimatedStorage * 1024)}</span>
                           <span>Limite: {formatBytes(storageInfo.freeLimit * 1024)}</span>
                         </div>
                         <div className="w-full bg-white bg-opacity-30 rounded-full h-2">
-                          <div 
+                          <div
                             className={`h-2 rounded-full bg-gradient-to-r ${
                               storageInfo.usagePercentage < 50 ? 'from-green-400 to-green-500' :
                               storageInfo.usagePercentage < 80 ? 'from-yellow-400 to-yellow-500' :
@@ -525,18 +581,18 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                       </div>
                     </div>
                   )}
-                  
-                  <div className="flex flex-wrap gap-2">
+
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                     <button
                       onClick={handleExportData}
-                      className="flex-1 min-w-32 bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-3 py-2 rounded-lg flex items-center justify-center space-x-2 transition-all text-sm"
+                      className="sm:flex-1 sm:min-w-[120px] bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-3 py-2 rounded-lg flex items-center justify-center space-x-2 transition-all text-xs sm:text-sm"
                     >
-                      <FileDown className="w-4 h-4" />
+                      <FileDown className="w-3 h-3 sm:w-4 sm:h-4" />
                       <span>Exportar</span>
                     </button>
-                    
-                    <label className="flex-1 min-w-32 bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-3 py-2 rounded-lg flex items-center justify-center space-x-2 transition-all cursor-pointer text-sm">
-                      <FileUp className="w-4 h-4" />
+
+                    <label className="sm:flex-1 sm:min-w-[120px] bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-3 py-2 rounded-lg flex items-center justify-center space-x-2 transition-all cursor-pointer text-xs sm:text-sm">
+                      <FileUp className="w-3 h-3 sm:w-4 sm:h-4" />
                       <span>Importar</span>
                       <input
                         type="file"
@@ -545,15 +601,16 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                         className="hidden"
                       />
                     </label>
-                    
+
                     <button
                       onClick={refreshData}
                       disabled={isLoading}
-                      className={`bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-3 py-2 rounded-lg flex items-center justify-center transition-all ${
+                      className={`col-span-2 sm:col-span-1 sm:w-auto bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-3 py-2 rounded-lg flex items-center justify-center space-x-2 transition-all text-xs sm:text-sm ${
                         isLoading ? 'opacity-50 cursor-not-allowed' : ''
                       }`}
                     >
-                      <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                      <RefreshCw className={`w-3 h-3 sm:w-4 sm:h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                      <span className="sm:hidden">Atualizar</span>
                     </button>
                   </div>
                 </div>
@@ -1217,37 +1274,37 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
           )}
         </div>
 
-        {/* Menu do Usuário */}
+        {/* Menu do Usuário - RESPONSIVO MELHORADO */}
         {showUserMenu && (
           <>
             <div
               className="fixed inset-0 z-40"
               onClick={() => setShowUserMenu(false)}
             />
-            
-            <div 
-              className="fixed top-20 right-4 w-72 bg-white rounded-xl shadow-2xl z-50 border border-gray-200 overflow-hidden"
+
+            <div
+              className="fixed top-16 sm:top-20 right-2 sm:right-4 w-[calc(100vw-1rem)] max-w-sm sm:w-80 bg-white rounded-xl shadow-2xl z-50 border border-gray-200 overflow-hidden"
               style={{
                 animation: 'fadeIn 0.2s ease-out'
               }}
             >
-              <div className="px-4 py-4 bg-gradient-to-r from-blue-50 to-purple-50 border-b border-gray-200">
-                <div className="flex items-center space-x-3">
-                  <div className={`w-12 h-12 rounded-full flex items-center justify-center shadow-md ${
+              <div className="px-3 sm:px-4 py-3 sm:py-4 bg-gradient-to-r from-blue-50 to-purple-50 border-b border-gray-200">
+                <div className="flex items-center space-x-2 sm:space-x-3">
+                  <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shadow-md flex-shrink-0 ${
                     currentUser.role === 'admin' ? 'bg-blue-100 border-2 border-blue-200' : 'bg-green-100 border-2 border-green-200'
                   }`}>
                     {currentUser.role === 'admin' ? (
-                      <Shield className="w-6 h-6 text-blue-600" />
+                      <Shield className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600" />
                     ) : (
-                      <Users className="w-6 h-6 text-green-600" />
+                      <Users className="w-5 h-5 sm:w-6 sm:h-6 text-green-600" />
                     )}
                   </div>
-                  <div className="flex-1">
-                    <p className="text-base font-bold text-gray-900">{currentUser.name}</p>
-                    <p className="text-sm text-gray-600">@{currentUser.username}</p>
-                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium mt-1 ${
-                      currentUser.role === 'admin' 
-                        ? 'bg-blue-100 text-blue-800 border border-blue-200' 
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm sm:text-base font-bold text-gray-900 truncate">{currentUser.name}</p>
+                    <p className="text-xs sm:text-sm text-gray-600 truncate">@{currentUser.username}</p>
+                    <span className={`inline-flex items-center px-2 py-0.5 sm:py-1 rounded-full text-xs font-medium mt-1 ${
+                      currentUser.role === 'admin'
+                        ? 'bg-blue-100 text-blue-800 border border-blue-200'
                         : 'bg-green-100 text-green-800 border border-green-200'
                     }`}>
                       {currentUser.role === 'admin' ? 'Administrador' : 'Usuário'}
@@ -1256,15 +1313,15 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                 </div>
               </div>
 
-              <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
-                <div className="flex items-center justify-between">
-                  <div>
+              <div className="px-3 sm:px-4 py-2 sm:py-3 border-b border-gray-200 bg-gray-50">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div className="flex-1">
                     <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Conexão</p>
                     <div className="flex items-center space-x-2">
-                      <div className={`w-2 h-2 rounded-full ${
+                      <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
                         dbConnectionStatus === 'connected' ? 'bg-green-500' : 'bg-red-500'
                       }`}></div>
-                      <p className="text-sm text-gray-700 font-medium">
+                      <p className="text-xs sm:text-sm text-gray-700 font-medium">
                         {dbConnectionStatus === 'connected' ? 'Supabase Online' : 'Supabase Offline'}
                       </p>
                     </div>
@@ -1274,19 +1331,25 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                       </p>
                     )}
                   </div>
-                  <div className="text-right">
+                  <div className="sm:text-right">
                     <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Sessão</p>
-                    <p className="text-xs text-gray-600">
-                      {new Date(currentUser.loginTime).toLocaleString('pt-BR')}
+                    <p className="text-xs text-gray-600 break-words">
+                      {new Date(currentUser.loginTime).toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="p-3">
+              <div className="p-2 sm:p-3">
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center justify-center space-x-2 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-all duration-200 border border-red-200 hover:border-red-300"
+                  className="w-full flex items-center justify-center space-x-2 px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-all duration-200 border border-red-200 hover:border-red-300"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Sair do Sistema</span>
