@@ -379,21 +379,6 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                 </div>
 
                 <div className="flex items-center space-x-4">
-                  {/* Stats compactas com mais destaque */}
-                  <div className="hidden md:flex items-center space-x-6 mr-6">
-                    <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-4 py-2 rounded-xl">
-                      <div className={`w-2.5 h-2.5 rounded-full ${
-                        dbConnectionStatus === 'connected' ? 'bg-green-400 animate-pulse' : 'bg-red-400'
-                      }`}></div>
-                      <span className="text-white font-medium">{products.length} produtos</span>
-                    </div>
-                    {connectionLatency && (
-                      <div className="flex items-center space-x-2 bg-white bg-opacity-10 backdrop-blur-sm px-4 py-2 rounded-xl">
-                        <Activity className="w-5 h-5 text-green-300" />
-                        <span className="text-white font-medium">{connectionLatency}ms</span>
-                      </div>
-                    )}
-                  </div>
 
                   {/* Botão Atualizar maior */}
                   <button
@@ -451,7 +436,7 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
                     onClick={goToNewProduct}
                     className="bg-white text-blue-600 hover:bg-blue-50 px-6 py-3 rounded-xl flex items-center space-x-2 transition-all shadow-xl hover:shadow-2xl transform hover:-translate-y-1 font-bold"
                   >
-                    <Plus className="w-6 h-6" />
+                    <Plus className="w-6 h-8" />
                     <span className="font-bold hidden md:inline">Novo Produto</span>
                   </button>
                 </div>
@@ -1259,7 +1244,7 @@ const ProductManager = ({ currentUser, onLogout, showNotification, dbConnectionS
               <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Conexão</p>
+                    <p className="text-xs font-semibold text-gray-100 uppercase tracking-wide mb-1">Conexão</p>
                     <div className="flex items-center space-x-2">
                       <div className={`w-2 h-2 rounded-full ${
                         dbConnectionStatus === 'connected' ? 'bg-green-500' : 'bg-red-500'
